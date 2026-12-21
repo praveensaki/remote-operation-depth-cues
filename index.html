@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Remote loading depth-cue pilot</title>
+<meta name="claude:search" content="An interactive pilot experiment where you steer a wheel-loader bucket over a haul truck through a simulated remote camera feed. You run timed trials with plain video, a proximity colour band and a metric gap readout, then compare positioning error, time and collisions. Dark camera-feed look with machine yellow and cyan overlay cues; similar to a teleoperation user-study test bed.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#151719;--bg2:#1e2124;--ink:#ece6da;--mut:#a39d92;--y:#f2b705;--c:#3fd3f2;--r:#ff5a3c;--line:#33373b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+a{color:var(--c)}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 18px;border-radius:6px;border:0;background:var(--y);color:#151719;cursor:pointer}
+button:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+button.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.band{padding-bottom:12px}
+header h1{font-size:clamp(32px,5vw,52px);max-width:22ch}
+header p{color:var(--mut);margin:10px 0 0;max-width:70ch}
+.tag{display:inline-block;margin-top:12px;padding:4px 10px;border:1px solid var(--y);color:var(--y);border-radius:4px;font-size:14px}
+</style>
+<header class="band"><div class="in">
+<h1>Can depth cues help a remote operator load a truck?</h1>
+<p>A small test bed for the RISE thesis <i>Improving depth perception in video-based remote operation for mining</i>. Steer the bucket through a single fixed camera and dump over the centre of the truck bed. You do the same task with three interfaces, and the page compares how you did. By Praveen Saki.</p>
+<span class="tag">Exploratory prototype · simulated scene · not a validated study</span>
+</div></header>
+
+<style>
+#simb{padding-top:12px}
+.simgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px}
+@media(max-width:900px){.simgrid{grid-template-columns:minmax(0,1fr)}}
+.feed{position:relative;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+#cv{width:100%;height:100%;display:block;image-rendering:pixelated}
+.scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
+.lab{position:absolute;left:12px;top:10px;font:600 14px Barlow,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
+.lab b{color:var(--r)}
+#hud{position:absolute;right:12px;top:10px;display:none;background:rgba(10,12,14,.78);border:1px solid var(--c);border-radius:6px;padding:8px 12px;font:600 15px Barlow,sans-serif;color:var(--c);min-width:180px}
+#hud div{display:flex;justify-content:space-between;gap:12px}
+#hud .ok{color:#6ee08a}
+#flash{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 0 var(--r);transition:box-shadow .25s}
+#ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(15,16,18,.82);padding:16px;text-align:center}
+#ov div{max-width:460px}
+#ov h2{font-size:30px;color:var(--y)}
+#ov p{margin:8px 0 16px}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:14px}
+.card h2{font-size:22px;margin-bottom:6px}
+.prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0 4px}
+.prog i{display:block;height:100%;background:var(--y);width:0}
+.small{font-size:14px;color:var(--mut)}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pad button{padding:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);touch-action:none;user-select:none}
+.pad .d{background:var(--y);color:#151719;grid-column:span 3}
+kbd{font:600 13px Barlow,sans-serif;border:1px solid var(--line);border-radius:3px;padding:0 5px}
+</style>
+<section class="band" id="simb"><div class="in simgrid">
+ <div>
+  <div class="feed" id="feed">
+   <canvas id="cv"></canvas>
+   <div class="scan"></div>
+   <div class="lab"><b>●</b> CAM 2 · BOOM FRONT <span id="ts"></span></div>
+   <div id="hud"></div>
+   <div id="flash"></div>
+   <div id="ov"><div><h2>Load the truck from the operator's chair</h2><p>Move the bucket over the centre of the truck bed, keep it just above the rim, then dump. Start with one practice run.</p><button id="go">Start practice</button></div></div>
+  </div>
+  <p class="small">Keys: <kbd>W</kbd><kbd>S</kbd> forward and back · <kbd>A</kbd><kbd>D</kbd> sideways · <kbd>R</kbd><kbd>F</kbd> raise and lower · <kbd>Space</kbd> dump. Touch: use the pad.</p>
+ </div>
+ <div class="side">
+  <div class="card"><h2 id="cname">Practice</h2><div id="cdesc" class="small">Plain camera feed.</div>
+   <div class="prog"><i id="pbar"></i></div><div id="ptxt" class="small">Not started</div></div>
+  <div class="card"><div class="pad">
+   <button data-k="up">Raise</button><button data-k="fwd">Forward</button><button data-k="down">Lower</button>
+   <button data-k="left">Left</button><button data-k="back">Back</button><button data-k="right">Right</button>
+   <button class="d" id="dumpb">Dump</button></div></div>
+ </div>
+</div></section>
+
+<style>
+#res h2{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:18px}
+.metric h3{margin:0 0 10px;font:600 17px Barlow,sans-serif;color:var(--mut)}
+.row{display:grid;grid-template-columns:130px minmax(0,1fr) 70px;gap:10px;align-items:center;margin:6px 0;font-size:15px}
+.bar{height:22px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%}
+.row span:last-child{text-align:right;font-weight:600}
+.scroll{overflow-x:auto;margin-top:18px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600}
+</style>
+<section class="band" id="res" style="background:var(--bg2)"><div class="in">
+ <h2 id="rtitle">Your results will appear here</h2>
+ <p id="rsub" class="small">Finish the practice run and nine trials (three per interface, about four minutes). Your trials stay in this page.</p>
+ <div class="rgrid" id="rgrid"></div>
+ <div class="scroll" id="rtab"></div>
+ <p><button class="g" id="copy" hidden>Copy trial data as CSV</button> <span id="cmsg" class="small"></span></p>
+</div></section>
+
+<style>
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;margin-top:16px}
+.cols h3{font:700 22px "Barlow Condensed",sans-serif;margin:0 0 6px;color:var(--y)}
+.cols p,.cols li{margin:0 0 8px}
+ul{padding-left:18px;margin:0}
+#how h2{font-size:clamp(28px,4vw,40px)}
+</style>
+<section class="band" id="how"><div class="in">
+ <h2>What this pilot tests, and what it can't</h2>
+ <div class="cols">
+  <div><h3>Questions</h3><ul>
+   <li>Does a depth cue reduce positioning error and time compared with plain video?</li>
+   <li>Is a relative cue (the proximity band, no numbers) enough, or do operators need metric guidance?</li>
+   <li>Which interface causes fewer collisions with the truck?</li></ul></div>
+  <div><h3>Design</h3><ul>
+   <li>Within-subjects: every person uses all three interfaces.</li>
+   <li>Interface order is rotated (Latin square) to balance learning effects.</li>
+   <li>Truck position is randomised each trial; no accuracy feedback after practice.</li>
+   <li>Logged per trial: centre error (m), height above rim, time (s), collisions.</li></ul></div>
+  <div><h3>Limits</h3><ul>
+   <li>A simulated scene with exact geometry. Real camera video gives only relative depth from a monocular model, so the metric readout needs calibration.</li>
+   <li>Keyboard control is not a joystick, and there is no latency, dust or vibration model.</li>
+   <li>A real study would add NASA-TLX workload, eye tracking of where operators look, and operators from industry.</li></ul></div>
+ </div>
+ <p style="margin-top:22px">The same cues on real video: <a href="https://github.com/praveensaki/remote-operation-depth-cues">github.com/praveensaki/remote-operation-depth-cues</a>, where a Python/OpenCV script runs Depth Anything V2 on each frame and draws the proximity band and gap indicator. Contact: praveen.saki3@gmail.com</p>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const CONDS=[
+ {name:'Plain video',desc:'Camera feed only, as operators have today.'},
+ {name:'Proximity band',desc:'Truck edges turn amber, then red, as the bucket closes in. A drop line marks the bucket on the ground. No numbers.'},
+ {name:'Guided gap',desc:'A metric readout of forward, sideways and height offsets to the dump point.'}];
+const COL=['#a39d92','#f2b705','#3fd3f2'];
+const PER=3, RIM=3.2;
+const $=id=>document.getElementById(id);
+const cv=$('cv'), feed=$('feed');
+
+// renderer and scene
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:false});
+R.setPixelRatio(Math.min(window.devicePixelRatio,1)*0.6);
+const S=new THREE.Scene();
+const sky=0x9b9284; S.background=new THREE.Color(sky); S.fog=new THREE.Fog(sky,14,48);
+const cam=new THREE.PerspectiveCamera(56,16/9,0.1,200);
+cam.position.set(0,3.4,0.6); cam.lookAt(0,1.7,-10);
+S.add(new THREE.HemisphereLight(0xe6e9ee,0x5a4a3a,0.95));
+const sun=new THREE.DirectionalLight(0xffffff,0.55); sun.position.set(6,10,4); S.add(sun);
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+const box=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);return o};
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(240,240),M(0x8a7b67)); ground.rotation.x=-Math.PI/2; S.add(ground);
+S.add(box(120,14,4,M(0x6c6054),0,7,-38));
+let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const rockM=M(0x74685a);
+for(let i=0;i<40;i++){const r=new THREE.Mesh(new THREE.DodecahedronGeometry(0.3+rnd()*1.2),rockM);r.position.set((rnd()-.5)*50,0.2,-6-rnd()*30);if(Math.abs(r.position.x)<6&&r.position.z>-16)r.position.x+=r.position.x<0?-7:7;S.add(r)}
+
+// haul truck
+const truck=new THREE.Group(); S.add(truck);
+const rimM=new THREE.MeshLambertMaterial({color:0x8c3b1f,emissive:0x000000});
+const chM=M(0x2f3a40), tyM=M(0x1b1b1b);
+const walls=[box(5,1.2,0.2,rimM,0,2.6,1.4),box(5,1.2,0.2,rimM,0,2.6,-1.4),box(0.2,1.2,3,rimM,2.5,2.6,0),box(0.2,1.2,3,rimM,-2.5,2.6,0),box(5,0.2,3,rimM,0,1.9,0)];
+const body=[box(6.6,1.2,2.6,chM,0.4,1.1,0),box(1.6,1.7,2.4,chM,3.6,2.45,0)];
+[...walls,...body].forEach(m=>truck.add(m));
+for(const x of[-1.8,2.6])for(const z of[-1.35,1.35]){const w=new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,0.6,18),tyM);w.rotation.x=Math.PI/2;w.position.set(x,0.9,z);truck.add(w)}
+let tBoxes=[], wBoxes=[], tx=0, tz=-10;
+function placeTruck(){
+ tx=(Math.random()-.5)*3; tz=-9-Math.random()*4;
+ truck.position.set(tx,0,tz); truck.updateMatrixWorld(true);
+ wBoxes=walls.map(m=>new THREE.Box3().setFromObject(m));
+ tBoxes=[...wBoxes,...body.map(m=>new THREE.Box3().setFromObject(m))];
+}
+
+// loader: hood, arms, bucket
+const yM=M(0xe8b10a), yD=M(0xb98c08);
+S.add(box(2.6,0.9,1.6,yD,0,1.55,-0.9));
+const bucket=new THREE.Group(); S.add(bucket);
+bucket.add(box(2.4,0.15,1.2,yM,0,-0.42,0),box(2.4,1,0.15,yM,0,0,0.55),box(0.12,1,1.2,yM,1.14,0,0),box(0.12,1,1.2,yM,-1.14,0,0));
+const armG=new THREE.BoxGeometry(0.28,0.28,1);
+const arms=[-0.8,0.8].map(x=>{const a=new THREE.Mesh(armG,yD);a.userData.x=x;S.add(a);return a});
+const dropM=new THREE.LineBasicMaterial({color:0x3fd3f2});
+const dropG=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);
+const drop=new THREE.Line(dropG,dropM); S.add(drop);
+const ring=new THREE.Mesh(new THREE.RingGeometry(0.5,0.7,32),new THREE.MeshBasicMaterial({color:0x3fd3f2}));
+ring.rotation.x=-Math.PI/2; S.add(ring);
+
+// experiment state
+const orders=[[0,1,2],[1,2,0],[2,0,1]];
+let order=orders[Math.floor(Math.random()*3)];
+const mk=o=>[{c:0,p:true},...o.flatMap(c=>Array.from({length:PER},()=>({c,p:false})))];
+let plan=mk(order);
+let step=0, mode='intro', res=[], t0=0, coll=0, touching=false;
+const b={x:0,y:1,z:-4};
+const keys=new Set();
+const bb=new THREE.Box3(), half=new THREE.Vector3(1.2,0.5,0.6), ctr=new THREE.Vector3();
+
+function setBB(p){ctr.set(p.x,p.y+0.5,p.z);bb.set(ctr.clone().sub(half),ctr.clone().add(half))}
+function gap(a,c){const dx=Math.max(0,a.min.x-c.max.x,c.min.x-a.max.x),dy=Math.max(0,a.min.y-c.max.y,c.min.y-a.max.y),dz=Math.max(0,a.min.z-c.max.z,c.min.z-a.max.z);return Math.hypot(dx,dy,dz)}
+
+function startTrial(){
+ const s=plan[step]; mode='run';
+ b.x=0;b.y=1;b.z=-4; coll=0; touching=false; placeTruck(); t0=performance.now();
+ $('ov').style.display='none';
+ $('cname').textContent=s.p?'Practice':CONDS[s.c].name;
+ $('cdesc').textContent=s.p?'Plain camera feed. You get feedback on this one only.':CONDS[s.c].desc;
+ prog();
+}
+function prog(){const done=Math.max(0,step-1),tot=plan.length-1;$('pbar').style.width=(done/tot*100)+'%';$('ptxt').textContent=step===0?'Practice run':`Trial ${Math.min(step,tot)} of ${tot}`}
+function overlay(h,p,btn){$('ov').innerHTML=`<div><h2>${h}</h2><p>${p}</p>${btn?`<button id="go">${btn}</button>`:''}</div>`;$('ov').style.display='flex';const g=$('go');if(g){g.onclick=startTrial;g.focus()}}
+
+function dump(){
+ if(mode!=='run')return;
+ const s=plan[step], err=Math.hypot(b.x-tx,b.z-tz), h=b.y-RIM, hOK=h>=0.05&&h<=1.2;
+ const time=(performance.now()-t0)/1000;
+ mode='wait';
+ if(s.p){
+  overlay('Practice done',`You were ${err.toFixed(2)} m from the bed centre${hOK?'':' and the bucket height was off'}. From now on you get no feedback. Next: ${CONDS[plan[1].c].name}. ${CONDS[plan[1].c].desc}`,'Start trials');
+ }else{
+  res.push({trial:res.length+1,cond:s.c,err,h,time,coll,ok:err<0.5&&hOK});
+  const nx=plan[step+1];
+  if(!nx){step++;prog();overlay('All trials done','Scroll down to compare the three interfaces.');show();mode='done';snap();return}
+  if(nx.c!==s.c)overlay('Interface change',`Next: ${CONDS[nx.c].name}. ${CONDS[nx.c].desc}`,'Continue');
+  else overlay('Recorded','Next trial, new truck position.','Next trial');
+ }
+ step++; prog(); snap();
+}
+
+function update(dt){
+ if(mode!=='run')return;
+ const sp=2.4*dt, lf=1.3*dt, p={...b};
+ if(keys.has('fwd'))p.z-=sp; if(keys.has('back'))p.z+=sp;
+ if(keys.has('left'))p.x-=sp; if(keys.has('right'))p.x+=sp;
+ if(keys.has('up'))p.y+=lf; if(keys.has('down'))p.y-=lf;
+ p.x=Math.max(-6,Math.min(6,p.x)); p.z=Math.max(-17,Math.min(-2.5,p.z)); p.y=Math.max(0.3,Math.min(5.6,p.y));
+ setBB(p);
+ if(tBoxes.some(t=>t.intersectsBox(bb))){if(!touching){coll++;touching=true;const f=$('flash');f.style.boxShadow='inset 0 0 0 10px var(--r)';setTimeout(()=>f.style.boxShadow='inset 0 0 0 0 var(--r)',250)}}
+ else{touching=false;Object.assign(b,p)}
+}
+
+function cues(){
+ const c=mode==='run'||mode==='wait'?plan[Math.min(step,plan.length-1)].c:0;
+ const live=plan[step]&&!plan[step].p&&c;
+ setBB(b);
+ drop.visible=ring.visible=live===1;
+ rimM.emissive.setHex(0);
+ if(live===1){
+  const d=Math.min(...wBoxes.map(w=>gap(bb,w)));
+  rimM.emissive.setHex(d<0.6?0xc8261a:d<2.5?0x8a6a00:0x000000);
+  const pos=dropG.attributes.position; pos.setXYZ(0,b.x,b.y,b.z); pos.setXYZ(1,b.x,0.02,b.z); pos.needsUpdate=true;
+  ring.position.set(b.x,0.03,b.z);
+ }
+ const hud=$('hud');
+ if(live===2){
+  const f=b.z-tz, l=tx-b.x, h=b.y-RIM;
+  const row=(n,v,pos,neg,ok)=>`<div class="${ok?'ok':''}"><span>${n}</span><span>${Math.abs(v)<0.05?'on target':(v>0?pos:neg)+' '+Math.abs(v).toFixed(2)+' m'}</span></div>`;
+  hud.innerHTML=row('Forward',f,'go','back',Math.abs(f)<0.3)+row('Sideways',l,'right','left',Math.abs(l)<0.3)+`<div class="${h>=0.05&&h<=1.2?'ok':''}"><span>Above rim</span><span>${h.toFixed(2)} m</span></div>`;
+  hud.style.display='block';
+ }else hud.style.display='none';
+}
+
+function frame(){
+ bucket.position.set(b.x,b.y+0.5,b.z);
+ for(const a of arms){const s=new THREE.Vector3(a.userData.x,1.7,-1.2),e=new THREE.Vector3(b.x+a.userData.x,b.y+0.6,b.z+0.6);a.position.copy(s).add(e).multiplyScalar(0.5);a.scale.z=s.distanceTo(e);a.lookAt(e)}
+ cues(); R.render(S,cam);
+}
+let last=performance.now();
+function loop(t){update(Math.min(0.05,(t-last)/1000));last=t;frame();requestAnimationFrame(loop)}
+
+const ro=new ResizeObserver(()=>{const w=feed.clientWidth,h=feed.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()});
+ro.observe(feed);
+
+const km={KeyW:'fwd',ArrowUp:'fwd',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyR:'up',KeyF:'down'};
+addEventListener('keydown',e=>{if(mode!=='run')return;if(km[e.code]){keys.add(km[e.code]);e.preventDefault()}if(e.code==='Space'||e.code==='Enter'){e.preventDefault();dump()}});
+addEventListener('keyup',e=>{if(km[e.code])keys.delete(km[e.code])});
+addEventListener('blur',()=>keys.clear());
+document.querySelectorAll('.pad [data-k]').forEach(btn=>{const k=btn.dataset.k;btn.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(k)});for(const ev of['pointerup','pointerleave','pointercancel'])btn.addEventListener(ev,()=>keys.delete(k))});
+$('dumpb').onclick=dump;
+$('go').onclick=startTrial;
+setInterval(()=>{$('ts').textContent=new Date().toLocaleTimeString()},1000);
+
+function stats(c){const r=res.filter(x=>x.cond===c),n=r.length||1,m=k=>r.reduce((a,x)=>a+x[k],0)/n;return{n:r.length,err:m('err'),time:m('time'),coll:r.reduce((a,x)=>a+x.coll,0),ok:r.filter(x=>x.ok).length}}
+function show(){
+ if(!res.length)return;
+ const st=[0,1,2].map(stats);
+ const best=st.reduce((a,s,i)=>s.n&&s.err<st[a].err?i:a,0);
+ $('rtitle').textContent=`Your lowest centre error came with ${CONDS[best].name.toLowerCase()}`;
+ $('rsub').textContent='One person, three trials per interface: a demonstration of the measures, not evidence. A study needs 16 to 24 participants.';
+ const metric=(t,k,fmt)=>{const mx=Math.max(...st.map(s=>s[k]),1e-6);return `<div class="metric"><h3>${t}</h3>${st.map((s,i)=>`<div class="row"><span>${CONDS[i].name}</span><div class="bar"><i style="width:${s[k]/mx*100}%;background:${COL[i]}"></i></div><span>${fmt(s[k])}</span></div>`).join('')}</div>`};
+ $('rgrid').innerHTML=metric('Mean centre error (lower is better)','err',v=>v.toFixed(2)+' m')+metric('Mean time per load','time',v=>v.toFixed(1)+' s')+metric('Collisions with the truck','coll',v=>String(v))+metric('Clean dumps (under 0.5 m, height OK)','ok',v=>v+' / '+PER);
+ $('rtab').innerHTML=`<table><thead><tr><th>Trial</th><th>Interface</th><th>Error (m)</th><th>Above rim (m)</th><th>Time (s)</th><th>Collisions</th></tr></thead><tbody>${res.map(r=>`<tr><td>${r.trial}</td><td>${CONDS[r.cond].name}</td><td>${r.err.toFixed(2)}</td><td>${r.h.toFixed(2)}</td><td>${r.time.toFixed(1)}</td><td>${r.coll}</td></tr>`).join('')}</tbody></table>`;
+ $('copy').hidden=false;
+}
+$('copy').onclick=()=>{const csv='trial,interface,error_m,above_rim_m,time_s,collisions\n'+res.map(r=>[r.trial,CONDS[r.cond].name,r.err.toFixed(3),r.h.toFixed(3),r.time.toFixed(2),r.coll].join(',')).join('\n');
+ navigator.clipboard.writeText(csv).then(()=>$('cmsg').textContent='Copied.',()=>$('cmsg').textContent='Copy was blocked by the browser.')};
+
+const hot=window.claude&&window.claude.hot;
+function snap(){if(hot)hot.snapshot(()=>({res,step,order}))}
+function boot(d){if(d&&d.res&&d.res.length&&d.step){if(d.order){order=d.order;plan=mk(order)}res=d.res;step=d.step;if(step>=plan.length){mode='done';prog();overlay('All trials done','Scroll down to compare the three interfaces.')}else{mode='wait';prog();overlay('Welcome back','Your earlier trials are kept.','Continue')}show()}}
+if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
